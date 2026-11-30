@@ -5,9 +5,9 @@ import com.example.dao.ScriptDAO;
 import com.example.dao.ReviewDAO;
 import com.example.model.Review;
 
-import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.*;
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.*;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;

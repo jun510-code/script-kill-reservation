@@ -5,9 +5,9 @@ import com.example.dao.SessionDAO;
 import com.example.dao.ScriptDAO;
 import com.example.model.Script;
 
-import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.*;
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.*;
 import java.io.IOException;
 import java.sql.Timestamp;
 import java.util.List;
