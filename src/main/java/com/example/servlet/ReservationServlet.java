@@ -34,8 +34,33 @@ public class ReservationServlet extends HttpServlet {
             req.setAttribute("list", list);
             req.getRequestDispatcher("/my_reservation.jsp").forward(req, resp);
         } else if ("add".equals(action)) {
-            int sessionId = Integer.parseInt(req.getParameter("sessionId"));
-            int playerCount = Integer.parseInt(req.getParameter("playerCount"));
+            int sessionId;
+            int playerCount;
+            try {
+                sessionId = Integer.parseInt(req.getParameter("sessionId"));
+                playerCount = Integer.parseInt(req.getParameter("playerCount"));
+            } catch (NumberFormatException e) {
+                req.setAttribute("error", "参数格式不正确，请从场次列表重新选择");
+                req.setAttribute("list", sessionDAO.findAvailable());
+                req.getRequestDispatcher("/session_list.jsp").forward(req, resp);
+                return;
+            }
+
+            // 业务校验 1：单次预约人数必须为 1~4 人
+            if (playerCount < 1 || playerCount > 4) {
+                req.setAttribute("error", "单次预约人数需在 1~4 人之间");
+                req.setAttribute("list", sessionDAO.findAvailable());
+                req.getRequestDispatcher("/session_list.jsp").forward(req, resp);
+                return;
+            }
+
+            // 业务校验 2：同一用户在同一场次只能有一条有效预约，防止刷新/重复点击造成重复占位
+            if (reservationDAO.countActive(user.getId(), sessionId) > 0) {
+                req.setAttribute("error", "你已经预约过该场次，请勿重复提交");
+                req.setAttribute("list", sessionDAO.findAvailable());
+                req.getRequestDispatcher("/session_list.jsp").forward(req, resp);
+                return;
+            }
 
             Session s = sessionDAO.findById(sessionId);
             if (s == null || s.getStatus() != 1) {

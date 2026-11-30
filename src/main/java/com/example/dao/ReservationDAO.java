@@ -121,6 +121,28 @@ public class ReservationDAO {
         return null;
     }
 
+    /** 统计某用户在某场次上仍然有效的预约条数，用于阻止重复提交 */
+    public int countActive(int userId, int sessionId) {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = DBUtil.getConnection();
+            ps = conn.prepareStatement("SELECT COUNT(*) FROM reservation WHERE user_id=? AND session_id=? AND status=1");
+            ps.setInt(1, userId);
+            ps.setInt(2, sessionId);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.close(conn, ps, rs);
+        }
+        return 0;
+    }
+
     private Reservation mapRow(ResultSet rs) throws SQLException {
         Reservation r = new Reservation();
         r.setId(rs.getInt("id"));
