@@ -152,7 +152,7 @@ $TOMCAT_HOME/bin/startup.sh
 
 ## 运行步骤
 
-1. 初始化数据库：mysql -h127.0.0.1 -P3307 -uroot -p123456 --default-character-set=utf8mb4 < sql/schema.sql
+1. 初始化数据库：mysql -h127.0.0.1 -P3307 -uroot -p123456 < sql/schema.sql（脚本内已含 CREATE DATABASE）
 2. 打包：设置 JAVA_HOME 为 JDK 1.8，执行 mvn clean package，产物为 target/script-kill.war
 3. 部署：把 war 复制到 Tomcat 9 的 webapps 目录，容器自动解压部署
 4. 访问：http://localhost:8080/script-kill/ ，默认管理员账号见 schema.sql 中的测试数据
