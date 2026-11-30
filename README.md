@@ -1,169 +1,163 @@
-# 剧本杀预约与场次管理系统
+# 剧本杀预约与场次管理系统（script-kill-reservation）
 
-JavaEE 课程期末大作业，编号 BT.24C，实现剧本、场次、预约、评价四大模块。
+JavaEE 课程期末大作业（编号 BT.24C）。实现剧本、场次、预约、评价四个模块，前后端一体，打包成单个 WAR 部署。
 
-## 技术栈
+## 1. 技术栈与基线
 
-- 后端：Java 8 + JavaEE 8（javax.servlet 4.0.1）+ JDBC
-- 前端：JSP + 原生 CSS
-- 数据库：MySQL 8.0（课程要求，本机实例监听 3307）
-- 构建工具：Maven 3.9
-- 服务器：Tomcat 9.0.124（javax 容器，不使用 Tomcat 10+ 与 jakarta.*）
+| 项目 | 版本 / 说明 |
+| --- | --- |
+| JDK | 1.8 或 11（编译目标 1.8） |
+| Web 容器 | Tomcat 9.0.x（Servlet 4.0 / javax 命名空间） |
+| Servlet API | javax.servlet-api 4.0.1（provided） |
+| JSP 标签库 | JSTL 1.2 |
+| 数据库 | MySQL 8.0（默认实例 127.0.0.1:3307） |
+| 构建 | Maven 3.8+，产物 `target/script-kill.war` |
 
-## 项目结构
+不使用 Tomcat 10+、不使用 `jakarta.*` 命名空间，全仓库保持 JavaEE 8 基线（javax）。
+
+## 2. 目录结构
 
 ```
 script-kill-reservation/
-├── pom.xml                          # Maven 配置
-├── README.md                        # 部署说明
+├── pom.xml                     # 打包配置，war 插件
+├── README.md                   # 本文件：技术栈 / 部署 / 验证 / 故障排查
+├── DEPLOY.md                   # 部署过程记录、参数表与已知技术债
+├── schema.sql                  # 兼容入口，指向 sql/schema.sql
 ├── sql/
-│   └── schema.sql                   # 数据库建表脚本
-└── src/main/
-    ├── java/com/example/
-    │   ├── model/                   # 实体类
-    │   │   ├── User.java            # 用户
-    │   │   ├── Script.java          # 剧本
-    │   │   ├── Session.java         # 场次
-    │   │   ├── Reservation.java     # 预约
-    │   │   └── Review.java          # 评价
-    │   ├── dao/                     # 数据访问层
-    │   │   ├── UserDAO.java
-    │   │   ├── ScriptDAO.java
-    │   │   ├── SessionDAO.java
-    │   │   ├── ReservationDAO.java
-    │   │   └── ReviewDAO.java
-    │   ├── servlet/                 # 控制层
-    │   │   ├── LoginServlet.java    # 登录注册
-    │   │   ├── ScriptServlet.java   # 剧本管理
-    │   │   ├── SessionServlet.java   # 场次管理
-    │   │   ├── ReservationServlet.java # 预约管理
-    │   │   └── ReviewServlet.java    # 评价管理
-    │   └── util/
-    │       └── DBUtil.java          # 数据库连接工具
-    └── webapp/
-        ├── WEB-INF/web.xml
-        ├── css/style.css
-        ├── login.jsp                # 登录页
-        ├── register.jsp             # 注册页
-        ├── index.jsp                # 首页
-        ├── script_list.jsp          # 剧本列表
-        ├── script_detail.jsp        # 剧本详情
-        ├── script_add.jsp           # 添加剧本
-        ├── session_list.jsp         # 可约场次
-        ├── session_add.jsp           # 添加场次
-        ├── session_admin.jsp        # 场次管理
-        ├── my_reservation.jsp       # 我的预约
-        ├── reservation_admin.jsp    # 预约管理
-        └── review_admin.jsp          # 评价管理
+│   └── schema.sql              # 建库建表 + 测试数据（含 CREATE DATABASE）
+├── deploy/
+│   ├── deploy.sh               # 一键部署（Linux）：停旧实例、注入参数、拷 WAR、起服务、自检
+│   ├── check.sh                # 验收脚本：6 项断言，输出 PASS/FAIL
+│   └── MANIFEST.md             # 工件清单：体积、SHA-256、运行依赖与注入参数
+├── src/main/java/com/example/
+│   ├── model/                  # User / Script / Session / Reservation / Review
+│   ├── dao/                    # 五个 DAO，JDBC 手写 SQL
+│   ├── servlet/                # Login / Script / Session / Reservation / Review
+│   ├── filter/AuthFilter.java  # 登录白名单过滤
+│   └── util/DBUtil.java        # 数据源：-D 参数 > 环境变量 > dev 默认值
+└── src/main/webapp/
+    ├── WEB-INF/web.xml
+    ├── css/style.css
+    ├── login.jsp / register.jsp / index.jsp
+    ├── script_list.jsp / script_detail.jsp / script_add.jsp
+    ├── session_list.jsp / session_add.jsp / session_admin.jsp
+    ├── my_reservation.jsp / reservation_admin.jsp / review_admin.jsp
 ```
 
-## 部署步骤
+## 3. 快速开始
 
-### 1. 环境准备
+### 3.1 准备环境
 
-- JDK 1.8 或以上
-- Maven 3.6 或以上
-- MySQL 8.0
-- Tomcat 11
+- 安装 JDK 1.8 或 11，`JAVA_HOME` 指向它
+- 安装 Tomcat 9.0.x（**不能**用 Tomcat 10/11）
+- 安装 MySQL 8.0，准备一个有建库权限的账号
 
-### 2. 创建数据库
-
-打开 MySQL 命令行或 Navicat，执行 `sql/schema.sql` 文件：
+### 3.2 建库与初始化
 
 ```bash
-mysql -u root -p < sql/schema.sql
+mysql -h127.0.0.1 -P3307 -uroot -p < sql/schema.sql
 ```
 
-脚本会自动创建 `script_kill` 数据库、5 张表，并插入测试数据。
+脚本会创建 `script_kill` 库、5 张表并写入测试账号与种子剧本/场次。
 
-### 3. 修改数据库配置
-
-打开 `src/main/java/com/example/util/DBUtil.java`，修改数据库连接信息：
-
-```java
-private static final String URL = "jdbc:mysql://localhost:3306/script_kill?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8&allowPublicKeyRetrieval=true";
-private static final String USER = "root";       // 改成你的数据库用户名
-private static final String PASSWORD = "你的密码"; // 改成你的数据库密码
-```
-
-### 4. IDEA 部署方式（推荐）
-
-1. 用 IDEA 打开项目，等待 Maven 依赖下载完成
-2. 点击 Run → Edit Configurations
-3. 点击 + → Tomcat Server → Local
-4. 配置你的 Tomcat 11 路径
-5. 点击 Deployment → + → Artifact → 选择 script-kill-reservation:war exploded
-6. Application context 设为 `/`
-7. 点击 Apply → OK
-8. 点击绿色三角启动 Tomcat
-
-### 5. 命令行部署方式
+### 3.3 打包
 
 ```bash
-# 打包
-mvn clean package
-
-# 把 target/script-kill.war 复制到 Tomcat 的 webapps 目录
-cp target/script-kill.war $TOMCAT_HOME/webapps/
-
-# 启动 Tomcat
-$TOMCAT_HOME/bin/startup.sh
+mvn clean package -DskipTests
+ls -l target/script-kill.war
 ```
 
-### 6. 访问系统
+### 3.4 部署（两种方式）
 
-浏览器打开：`http://localhost:8080/`
+方式一，手工部署（Windows / Linux 通用）：
 
-## 测试账号
+```bash
+cp target/script-kill.war $CATALINA_BASE/webapps/script-kill.war
+$CATALINA_HOME/bin/catalina.sh start
+```
 
-| 角色 | 用户名 | 密码 |
-|------|--------|------|
-| 管理员 | admin | 123456 |
-| 玩家 | player1 | 123456 |
-| 玩家 | player2 | 123456 |
+方式二，脚本部署（Linux，推荐，省掉参数注入与端口改写）：
 
-## 功能说明
+```bash
+bash deploy/deploy.sh 你的数据库口令        # 默认端口 8090，可传第二参数 <war 路径>
+bash deploy/check.sh 127.0.0.1 8090         # 验收，期望 PASS=6 FAIL=0
+```
 
-### 玩家端
-- 用户注册、登录、退出
-- 浏览剧本库（查看类型、人数、难度、价格）
-- 查看剧本详情和玩家评价
-- 查看可预约场次（剩余位置）
-- 预约场次（选择预约人数）
-- 我的预约列表（取消预约）
-- 对剧本发表评价（1-5星 + 文字）
+`deploy.sh` 做的事：停止残留 Tomcat 进程并确认端口释放 → 创建 `CATALINA_BASE/bin` 并写入 `setenv.sh`（`APP_ENV=prod`、`DB_PASSWORD`、`DB_URL`）→ 拷贝 WAR → 改写 connector 端口 → 启动 → 自检登录页。
 
-### 管理员端
-- 添加、删除剧本
-- 创建场次（选择剧本、开场时间、最大人数）
-- 查看所有场次及状态
-- 查看所有预约记录
-- 查看所有玩家评价
+### 3.5 访问
 
-## 数据库表设计
+- 应用地址：`http://127.0.0.1:8090/script-kill/`
+- 测试账号：管理员 `admin/123456`，玩家 `player1/123456`、`player2/123456`
 
-| 表名 | 说明 | 主要字段 |
-|------|------|----------|
-| user | 用户表 | id, username, password, nickname, phone, role |
-| script | 剧本表 | id, name, type, player_count, difficulty, price, description |
-| session | 场次表 | id, script_id, session_time, max_players, booked_count, status |
-| reservation | 预约表 | id, user_id, session_id, player_count, status, create_time |
-| review | 评价表 | id, user_id, script_id, score, content, create_time |
+## 4. 配置项（运行参数）
 
-## 运行步骤
+优先级：JVM 参数 `-D` > 环境变量 > dev 默认值。配置统一写在 `CATALINA_BASE/bin/setenv.sh`，不写进代码。
 
-1. 初始化数据库：先确认 MySQL（3307 实例）已启动，再执行 mysql -h127.0.0.1 -P3307 -uroot -p123456 < sql/schema.sql（脚本内已含 CREATE DATABASE）
-2. 打包：设置 JAVA_HOME 为 JDK 1.8，执行 mvn clean package，产物为 target/script-kill.war
-3. 部署：把 war 复制到 Tomcat 9 的 webapps 目录，容器自动解压部署
-4. 访问：http://localhost:8080/script-kill/ ，默认管理员账号见 schema.sql 中的测试数据
-5. 连接参数可用环境变量 DB_URL / DB_USER / DB_PASSWORD 覆盖，未设置时使用 127.0.0.1:3307 的默认值
+| 名称 | 环境变量 | JVM 参数 | 说明 |
+| --- | --- | --- | --- |
+| 数据库地址 | `DB_URL` | `-Ddb.url` | 例 `jdbc:mysql://127.0.0.1:3307/script_kill?...` |
+| 数据库账号 | `DB_USER` | `-Ddb.user` | 默认 root |
+| 数据库口令 | `DB_PASSWORD` | `-Ddb.password` | **生产必须注入** |
+| 运行模式 | `APP_ENV` | `-Dapp.env` | `dev` 允许默认口令；其它值（建议 `prod`）缺口令即启动失败 |
 
-## 接口清单
+生产模式下若未注入 `DB_PASSWORD`，`DBUtil` 静态初始化抛 `IllegalStateException`，应用直接不可用——这是有意为之，避免带着默认口令上线。
+
+## 5. 功能与接口
 
 | 路径 | 说明 |
 | --- | --- |
-| /login | 登录、注册、注销 |
-| /script | 剧本列表、详情、新增 |
-| /session | 可约场次查询、场次维护 |
-| /reservation | 预约提交、我的预约、取消、全部预约 |
-| /review | 评价提交与展示 |
+| `/login` | 登录、注册、注销（`action=login/register/logout`） |
+| `/script` | 剧本列表、详情、新增、删除 |
+| `/session` | 可约场次、场次维护 |
+| `/reservation` | 提交预约、我的预约、取消、全部预约（`action=all` 仅 role=1 可进） |
+| `/review` | 评价提交与展示 |
+
+玩家端：注册登录、浏览剧本库与详情、查看可约场次、预约（1~4 人，重复预约被拦截）、我的预约与取消、发表 1~5 星评价。
+管理员端：剧本增删、创建场次、场次与预约总览、评价总览。
+
+## 6. 验证方法
+
+### 6.1 自动化验收
+
+```bash
+bash deploy/check.sh 127.0.0.1 8090
+```
+
+6 项断言：登录页 200、学生登录 302、剧本库 200、我的预约有记录、普通用户访问 `action=all` 被挡回、管理员可进管理端。任一失败输出 FAIL 并以非 0 退出。
+
+### 6.2 手工验证清单
+
+| 步骤 | 期望 |
+| --- | --- |
+| 打开登录页 | 200，页面正常渲染 |
+| player1 登录后打开剧本库 | 列表有剧本，可点进详情 |
+| 打开可约场次，提交 3 人预约 | 302 回我的预约，列表出现记录 |
+| 对同一场次再约一次 | 被拦截，提示已预约 |
+| player1 手工访问 `/reservation?action=all` | 302 回我的预约（越权被挡） |
+| admin 登录后访问 `/reservation?action=all` | 200，能看到全部预约 |
+| 去掉 `DB_PASSWORD` 重启后登录 | 登录接口 500，日志出现 `Could not initialize class DBUtil` |
+
+### 6.3 基线自检（确认没有混入 jakarta）
+
+```bash
+grep -rn "jakarta" src pom.xml || echo "无 jakarta 引用"
+```
+
+## 7. 故障排查
+
+| 现象 | 排查与处理 |
+| --- | --- |
+| 部署后仍是旧页面 | `pgrep -af Bootstrap` 看是否多实例；`catalina.sh stop` 只停一个，用 `pkill -f Bootstrap` 清干净再起 |
+| 改了 `setenv.sh` 没生效 | Debian 包 `CATALINA_BASE` 下无 `bin` 目录，`catalina.sh` 会静默跳过；先 `mkdir -p $CATALINA_BASE/bin` |
+| 登录 500，日志 `NoClassDefFoundError: ... DBUtil` | 生产模式未注入口令，检查 `setenv.sh` 的 `APP_ENV` 与 `DB_PASSWORD` |
+| 启动报端口占用 | 改 `server.xml` connector 端口，或 `ss -lntp` 找出占用进程 |
+| 页面 404 | context path 必须是 `/script-kill`，war 包名要与之一致 |
+| 中文乱码 | 确认库、连接串、响应都用了 UTF-8；`web.xml` 已配 CharacterEncodingFilter |
+| 场次列表为空 | 种子数据时间需晚于当前时间，必要时重建种子数据 |
+
+## 8. 文档索引
+
+- 部署过程与参数表、已知技术债：`DEPLOY.md`
+- 工件体积与 SHA-256、运行依赖：`deploy/MANIFEST.md`
+- 一键部署与验收：`deploy/deploy.sh`、`deploy/check.sh`
