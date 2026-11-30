@@ -4,11 +4,11 @@ JavaEE 课程期末大作业，编号 BT.24C，实现剧本、场次、预约、
 
 ## 技术栈
 
-- 后端：Java 8 + Jakarta Servlet 6.0 + JDBC
+- 后端：Java 8 + JavaEE 8（javax.servlet 4.0.1）+ JDBC
 - 前端：JSP + 原生 CSS
-- 数据库：MySQL 8.0
-- 构建工具：Maven
-- 服务器：Tomcat 11
+- 数据库：MySQL 8.0（课程要求，本机实例监听 3307）
+- 构建工具：Maven 3.9
+- 服务器：Tomcat 9.0.124（javax 容器，不使用 Tomcat 10+ 与 jakarta.*）
 
 ## 项目结构
 
@@ -149,3 +149,21 @@ $TOMCAT_HOME/bin/startup.sh
 | session | 场次表 | id, script_id, session_time, max_players, booked_count, status |
 | reservation | 预约表 | id, user_id, session_id, player_count, status, create_time |
 | review | 评价表 | id, user_id, script_id, score, content, create_time |
+
+## 运行步骤
+
+1. 初始化数据库：mysql -h127.0.0.1 -P3307 -uroot -p123456 --default-character-set=utf8mb4 < sql/schema.sql
+2. 打包：设置 JAVA_HOME 为 JDK 1.8，执行 mvn clean package，产物为 target/script-kill.war
+3. 部署：把 war 复制到 Tomcat 9 的 webapps 目录，容器自动解压部署
+4. 访问：http://localhost:8080/script-kill/ ，默认管理员账号见 schema.sql 中的测试数据
+5. 连接参数可用环境变量 DB_URL / DB_USER / DB_PASSWORD 覆盖，未设置时使用 127.0.0.1:3307 的默认值
+
+## 接口清单
+
+| 路径 | 说明 |
+| --- | --- |
+| /login | 登录、注册、注销 |
+| /script | 剧本列表、详情、新增 |
+| /session | 可约场次查询、场次维护 |
+| /reservation | 预约提交、我的预约、取消、全部预约 |
+| /review | 评价提交与展示 |
