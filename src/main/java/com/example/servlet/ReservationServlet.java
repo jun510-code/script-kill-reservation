@@ -96,6 +96,12 @@ public class ReservationServlet extends HttpServlet {
             }
             resp.sendRedirect(req.getContextPath() + "/reservation?action=my");
         } else if ("all".equals(action)) {
+            // 加固：管理端列表只允许 role=1（管理员），普通用户直接拼 URL 也会被挡回“我的预约”
+            User current = (User) req.getSession().getAttribute("user");
+            if (current == null || current.getRole() != 1) {
+                resp.sendRedirect(req.getContextPath() + "/reservation?action=my");
+                return;
+            }
             List<Reservation> list = reservationDAO.findAll();
             req.setAttribute("list", list);
             req.getRequestDispatcher("/reservation_admin.jsp").forward(req, resp);
