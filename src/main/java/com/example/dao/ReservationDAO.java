@@ -16,7 +16,9 @@ public class ReservationDAO {
         ResultSet rs = null;
         try {
             conn = DBUtil.getConnection();
-            String sql = "SELECT r.*, sc.name AS script_name, s.session_time FROM reservation r " +
+            String sql = "SELECT r.*, u.username, sc.name AS script_name, s.session_time " +
+                    "FROM reservation r " +
+                    "LEFT JOIN user u ON r.user_id=u.id " +
                     "LEFT JOIN session s ON r.session_id=s.id " +
                     "LEFT JOIN script sc ON s.script_id=sc.id " +
                     "WHERE r.user_id=? ORDER BY r.create_time DESC";
